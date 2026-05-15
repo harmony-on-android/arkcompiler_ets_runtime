@@ -2006,6 +2006,10 @@ public:
                         size_t &patchSize)> callBack);
     static bool IsBundle(EcmaVM *vm);
     static void SetBundle(EcmaVM *vm, bool value);
+    static bool IsOhosHapMode(EcmaVM *vm);
+    static void SetOhosHapMode(EcmaVM *vm, bool value);
+    static void SetGlobalOhosHapMode(bool value);
+    static bool GetGlobalOhosHapMode();
     static bool IsNormalizedOhmUrlPack(EcmaVM *vm);
     static bool IsOhmUrl(const std::string &srcName);
     static void SetAssetPath(EcmaVM *vm, const std::string &assetPath);

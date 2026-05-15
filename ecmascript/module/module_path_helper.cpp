@@ -185,6 +185,10 @@ void ModulePathHelper::ParseAbcPathAndOhmUrl(EcmaVM *vm, const CString &inputFil
         if (StringHelper::StringStartWith(inputFileName, PREFIX_BUNDLE)) {
             outEntryPoint = inputFileName.substr(PREFIX_BUNDLE_LEN);
             outBaseFileName = ParseUrl(vm, outEntryPoint);
+        } else if (vm->IsOhosHapMode()) {
+            // OHOS HAP mode: record names use entry/src/main/ets/... format
+            // Skip bundleName prefix, construct entryPoint with src/main/ preserved
+            outEntryPoint = GetOutEntryPoint(vm, inputFileName);
         } else {
             outEntryPoint = GetOutEntryPoint(vm, inputFileName);
         }
@@ -349,7 +353,7 @@ CString ModulePathHelper::ParsePrefixBundle(JSThread *thread, const JSPandaFile 
         CString moduleName = vec[1];
         PathHelper::DeleteNamespace(moduleName);
         baseFileName = GetBaseFileName(vm, moduleRequestName, baseFileName, bundleName, moduleName, recordName);
-    } else {
+    } else if (!vm->IsOhosHapMode()) {
         PathHelper::AdaptOldIsaRecord(entryPoint);
     }
     return entryPoint;

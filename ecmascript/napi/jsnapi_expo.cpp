@@ -4648,6 +4648,28 @@ void JSNApi::SetBundle(EcmaVM *vm, bool value)
     vm->SetIsBundlePack(value);
 }
 
+bool JSNApi::IsOhosHapMode(EcmaVM *vm)
+{
+    return vm->IsOhosHapMode();
+}
+
+void JSNApi::SetOhosHapMode(EcmaVM *vm, bool value)
+{
+    vm->SetIsOhosHapMode(value);
+}
+
+static bool g_globalOhosHapMode = false;
+
+void JSNApi::SetGlobalOhosHapMode(bool value)
+{
+    g_globalOhosHapMode = value;
+}
+
+bool JSNApi::GetGlobalOhosHapMode()
+{
+    return g_globalOhosHapMode;
+}
+
 bool JSNApi::IsNormalizedOhmUrlPack(EcmaVM *vm)
 {
     return vm->IsNormalizedOhmUrlPack();
@@ -7002,7 +7024,7 @@ Local<ObjectRef> JSNApi::GetExportObject(EcmaVM *vm, const std::string &file, co
             JSHandle<JSTaggedValue> exportObj(thread, JSTaggedValue::Null());
             return JSNApiHelper::ToLocal<ObjectRef>(exportObj);
         }
-        if (!jsPandaFile->IsRecordWithBundleName()) {
+        if (!jsPandaFile->IsRecordWithBundleName() && !vm->IsOhosHapMode()) {
             PathHelper::AdaptOldIsaRecord(entry);
         }
     }
