@@ -45,8 +45,8 @@ Expected<JSTaggedValue, bool> JSPandaFileExecutor::ExecuteFromFile(JSThread *thr
 #endif
     }
     // If it is an old record, delete the bundleName and moduleName
-    if (!jsPandaFile->IsBundlePack() && !vm->IsNormalizedOhmUrlPack() && IsStaticImport(executeType) &&
-        !vm->GetBundleName().empty()) {
+    if (!jsPandaFile->IsBundlePack() && !vm->IsNormalizedOhmUrlPack() && !vm->IsOhosHapMode() &&
+        IsStaticImport(executeType) && !vm->GetBundleName().empty()) {
         jsPandaFile->CheckIsRecordWithBundleName(entry);
         if (!jsPandaFile->IsRecordWithBundleName()) {
             PathHelper::AdaptOldIsaRecord(entry);
@@ -160,8 +160,10 @@ Expected<JSTaggedValue, bool> JSPandaFileExecutor::ExecuteModuleBuffer(
     CString entry;
     EcmaVM *vm = thread->GetEcmaVM();
     name = GetAssetPath(vm);
+    LOG_ECMA(ERROR) << "HOA-DEBUG: ExecuteModuleBuffer filename=" << filename << ", assetPath=" << name << ", isOhosHapMode=" << vm->IsOhosHapMode() << ", bundleName=" << vm->GetBundleName() << ", moduleName=" << vm->GetModuleName();
     CString normalName = PathHelper::NormalizePath(filename);
     ModulePathHelper::ParseAbcPathAndOhmUrl(vm, normalName, name, entry);
+    LOG_ECMA(ERROR) << "HOA-DEBUG: After ParseAbcPathAndOhmUrl: entry=" << entry << ", name=" << name;
     std::shared_ptr<JSPandaFile> jsPandaFile =
         JSPandaFileManager::GetInstance()->LoadJSPandaFile(thread, name, entry, buffer, size, needUpdate);
     if (jsPandaFile == nullptr) {
@@ -173,7 +175,7 @@ Expected<JSTaggedValue, bool> JSPandaFileExecutor::ExecuteModuleBuffer(
 #endif
     }
     AbcBufferCacheScope bufferScope(thread, name, buffer, size, AbcBufferType::NORMAL_BUFFER);
-    if (!vm->IsNormalizedOhmUrlPack() && !jsPandaFile->IsBundlePack()) {
+    if (!vm->IsNormalizedOhmUrlPack() && !jsPandaFile->IsBundlePack() && !vm->IsOhosHapMode()) {
         jsPandaFile->CheckIsRecordWithBundleName(entry);
         if (!jsPandaFile->IsRecordWithBundleName()) {
             PathHelper::AdaptOldIsaRecord(entry);
@@ -181,9 +183,11 @@ Expected<JSTaggedValue, bool> JSPandaFileExecutor::ExecuteModuleBuffer(
     }
     JSRecordInfo *recordInfo = jsPandaFile->CheckAndGetRecordInfo(entry);
     if (recordInfo == nullptr) {
+        LOG_ECMA(ERROR) << "HOA-DEBUG: Cannot find module '" << entry << "' in ABC, record lookup FAILED";
         CString msg = "Cannot find module '" + entry + "' , which is application Entry Point";
         THROW_REFERENCE_ERROR_AND_RETURN(thread, msg.c_str(), Unexpected(false));
     }
+    LOG_ECMA(ERROR) << "HOA-DEBUG: Record found OK, entry=" << entry << ", isModule=" << jsPandaFile->IsModule(recordInfo) << ", isCjs=" << jsPandaFile->IsCjs(recordInfo) << ", isShared=" << jsPandaFile->IsSharedModule(recordInfo);
 
     if (!jsPandaFile->IsModule(recordInfo)) {
         LOG_ECMA(FATAL) << "Input file is not esmodule"; // LCOV_EXCL_BR_LINE
@@ -198,18 +202,24 @@ Expected<JSTaggedValue, bool> JSPandaFileExecutor::CommonExecuteBuffer(JSThread 
     [[maybe_unused]] EcmaHandleScope scope(thread);
     ModuleManager *moduleManager = thread->GetModuleManager();
     moduleManager->SetExecuteMode(ModuleExecuteMode::ExecuteBufferMode);
+    LOG_ECMA(ERROR) << "HOA-DEBUG: CommonExecuteBuffer START entry=" << entry << ", bufSize=" << size;
     JSHandle<JSTaggedValue> moduleRecord =
         ModuleResolver::HostResolveImportedModule(thread, filename, entry, buffer, size, executeType);
     JSHandle<SourceTextModule> module = JSHandle<SourceTextModule>::Cast(moduleRecord);
+    LOG_ECMA(ERROR) << "HOA-DEBUG: HostResolveImportedModule done, hasException=" << thread->HasPendingException();
     if (SourceTextModule::IsSharedModule(module)) {
         LOG_ECMA(ERROR) << "Cannot load module '" + entry + "' , the entry file does not support shared modules";
     }
     RETURN_VALUE_IF_ABRUPT_COMPLETION(thread, Unexpected(false));
+    LOG_ECMA(ERROR) << "HOA-DEBUG: About to Instantiate";
     SourceTextModule::Instantiate(thread, moduleRecord, executeType);
+    LOG_ECMA(ERROR) << "HOA-DEBUG: Instantiate done, hasException=" << thread->HasPendingException();
     RETURN_VALUE_IF_ABRUPT_COMPLETION(thread, Unexpected(false));
 
     module->SetStatus(ModuleStatus::INSTANTIATED);
+    LOG_ECMA(ERROR) << "HOA-DEBUG: About to Evaluate";
     SourceTextModule::Evaluate(thread, module, buffer, size, executeType);
+    LOG_ECMA(ERROR) << "HOA-DEBUG: Evaluate done, hasException=" << thread->HasPendingException();
     RETURN_VALUE_IF_ABRUPT_COMPLETION(thread, Unexpected(false));
     return JSTaggedValue::Undefined();
 }
@@ -348,7 +358,7 @@ Expected<JSTaggedValue, bool> JSPandaFileExecutor::ExecuteModuleBufferSecure(JST
 #endif
     }
     AbcBufferCacheScope bufferScope(thread, name, buffer, size, jsPandaFile.get(), fileMapper);
-    if (!vm->IsNormalizedOhmUrlPack() && !jsPandaFile->IsBundlePack()) {
+    if (!vm->IsNormalizedOhmUrlPack() && !jsPandaFile->IsBundlePack() && !vm->IsOhosHapMode()) {
         jsPandaFile->CheckIsRecordWithBundleName(entry);
         if (!jsPandaFile->IsRecordWithBundleName()) {
             PathHelper::AdaptOldIsaRecord(entry);

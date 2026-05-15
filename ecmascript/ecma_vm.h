@@ -724,6 +724,16 @@ public:
         isBundlePack_ = value;
     }
 
+    bool IsOhosHapMode() const
+    {
+        return isOhosHapMode_;
+    }
+
+    void SetIsOhosHapMode(bool value)
+    {
+        isOhosHapMode_ = value;
+    }
+
     // UnifiedOhmUrlPack means app compiles ohmurl using old format like "@bundle:",
     // or new unified rules like "@normalize:"
     // if pkgContextInfoList is empty, means use old ohmurl packing.
@@ -1711,6 +1721,8 @@ private:
 
     // isBundle means app compile mode is JSBundle
     bool isBundlePack_ {true};
+    // OHOS HAP mode: record names use entry/src/main/ets/... format without bundleName prefix
+    bool isOhosHapMode_ {false};
 #if !WIN_OR_MAC_OR_IOS_PLATFORM
     HeapProfilerInterface *heapProfile_ {nullptr};
 #endif
