@@ -15,13 +15,34 @@
 
 #include "ecmascript/platform/module.h"
 
+#include "ecmascript/log_wrapper.h"
 #include "ecmascript/module/module_path_helper.h"
 
 namespace panda::ecmascript {
 CString GetOutEntryPoint(EcmaVM *vm, const CString &inputFileName)
 {
     // inputFileName: moduleName/ets/xxx/xxx.abc
-    return base::ConcatToCString(vm->GetBundleName(), PathHelper::SLASH_TAG, inputFileName);
+    if (vm->IsOhosHapMode()) {
+        // OHOS HAP: ABC record names use &entry/src/main/ets/...& normalized format.
+        // inputFileName: entry/ets/entryability/EntryAbility.abc
+        // Convert to:    &entry/src/main/ets/entryability/EntryAbility&.abc
+        // After ParseAbcPathAndOhmUrl strips .abc: &entry/src/main/ets/entryability/EntryAbility&
+        // TransformToNormalizedOhmUrl guard (StringStartWith "&") passes it through unchanged.
+        CString result = inputFileName;
+        size_t etsPos = result.find("/ets/");
+        if (etsPos != CString::npos) {
+            result = result.substr(0, etsPos) + "/src/main" + result.substr(etsPos);
+        }
+        size_t abcPos = result.rfind(".abc");
+        CString core = (abcPos != CString::npos) ? result.substr(0, abcPos) : result;
+        CString ext = (abcPos != CString::npos) ? ".abc" : "";
+        result = PathHelper::NORMALIZED_OHMURL_TAG + core + PathHelper::NORMALIZED_OHMURL_TAG + ext;
+        LOG_ECMA(ERROR) << "HOA-DEBUG: GetOutEntryPoint OHOS mode, input=" << inputFileName << ", output=" << result;
+        return result;
+    }
+    CString defaultResult = base::ConcatToCString(vm->GetBundleName(), PathHelper::SLASH_TAG, inputFileName);
+    LOG_ECMA(ERROR) << "HOA-DEBUG: GetOutEntryPoint default mode, input=" << inputFileName << ", output=" << defaultResult << ", bundleName=" << vm->GetBundleName();
+    return defaultResult;
 }
 
 CString GetBaseFileName(EcmaVM *vm, [[maybe_unused]] CString &moduleRequestName, CString &baseFileName,
