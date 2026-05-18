@@ -181,7 +181,28 @@ Expected<JSTaggedValue, bool> JSPandaFileExecutor::ExecuteModuleBuffer(
             PathHelper::AdaptOldIsaRecord(entry);
         }
     }
+    // Detect SDK 6.0 ABC format from record names and set the VM flag so that
+    // GetOutEntryPoint and all downstream path helpers produce the correct format.
+    // SDK 5.0 records: &entry/src/main/ets/...&  |  SDK 6.0 records: bundleName/entry/ets/...
+    bool isSdk5OhmUrlFormat = jsPandaFile->HasOhmUrlRecordFormat();
+    if (vm->IsOhosHapMode() && vm->IsNormalizedOhmUrlPack() && !isSdk5OhmUrlFormat) {
+        vm->SetIsOhosSdk6Format(true);
+        LOG_ECMA(ERROR) << "HOA-DEBUG: Detected SDK 6.0 ABC format, setting isOhosSdk6Format=true";
+    }
     JSRecordInfo *recordInfo = jsPandaFile->CheckAndGetRecordInfo(entry);
+    if (recordInfo == nullptr && vm->IsOhosHapMode() && vm->IsOhosSdk6Format()) {
+        // First-ever call: GetOutEntryPoint was invoked before the format flag was set,
+        // so it produced the SDK 5.0 format. Retry with the correct SDK 6.0 format.
+        CString altEntry = base::ConcatToCString(vm->GetBundleName(), PathHelper::SLASH_TAG, filename);
+        if (altEntry.length() >= 4 && altEntry.substr(altEntry.length() - 4) == ".abc") {
+            altEntry.erase(altEntry.length() - 4, 4);
+        }
+        LOG_ECMA(ERROR) << "HOA-DEBUG: Bootstrap retry with SDK6 format: " << altEntry;
+        recordInfo = jsPandaFile->CheckAndGetRecordInfo(altEntry);
+        if (recordInfo != nullptr) {
+            entry = altEntry;
+        }
+    }
     if (recordInfo == nullptr) {
         LOG_ECMA(ERROR) << "HOA-DEBUG: Cannot find module '" << entry << "' in ABC, record lookup FAILED";
         CString msg = "Cannot find module '" + entry + "' , which is application Entry Point";
