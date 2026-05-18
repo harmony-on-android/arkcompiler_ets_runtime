@@ -734,6 +734,15 @@ public:
         isOhosHapMode_ = value;
     }
 
+    bool IsOhosSdk6Format() const
+    {
+        return isOhosSdk6Format_;
+    }
+    void SetIsOhosSdk6Format(bool value)
+    {
+        isOhosSdk6Format_ = value;
+    }
+
     // UnifiedOhmUrlPack means app compiles ohmurl using old format like "@bundle:",
     // or new unified rules like "@normalize:"
     // if pkgContextInfoList is empty, means use old ohmurl packing.
@@ -1723,6 +1732,8 @@ private:
     bool isBundlePack_ {true};
     // OHOS HAP mode: record names use entry/src/main/ets/... format without bundleName prefix
     bool isOhosHapMode_ {false};
+    // OHOS SDK 6.0+ format: record names use bundleName/entry/ets/... (no &, no src/main/)
+    bool isOhosSdk6Format_ {false};
 #if !WIN_OR_MAC_OR_IOS_PLATFORM
     HeapProfilerInterface *heapProfile_ {nullptr};
 #endif

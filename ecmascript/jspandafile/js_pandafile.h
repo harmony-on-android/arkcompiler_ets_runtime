@@ -425,6 +425,16 @@ public:
         return jsRecordInfo_.find(std::string_view(recordName.c_str(), recordName.size())) != jsRecordInfo_.end();
     }
 
+    // Check whether ABC record names use the OHOS SDK 5.0 &-delimited normalized format.
+    // SDK 5.0 records: &entry/src/main/ets/...&  |  SDK 6.0 records: bundleName/entry/ets/...
+    inline bool HasOhmUrlRecordFormat() const
+    {
+        if (jsRecordInfo_.empty()) {
+            return false;
+        }
+        return !jsRecordInfo_.begin()->first.empty() && jsRecordInfo_.begin()->first[0] == '&';
+    }
+
     JSRecordInfo &FindRecordInfo(const CString &recordName)
     {
         auto info = jsRecordInfo_.find(std::string_view(recordName.c_str(), recordName.size()));

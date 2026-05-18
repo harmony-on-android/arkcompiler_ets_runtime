@@ -23,21 +23,28 @@ CString GetOutEntryPoint(EcmaVM *vm, const CString &inputFileName)
 {
     // inputFileName: moduleName/ets/xxx/xxx.abc
     if (vm->IsOhosHapMode()) {
-        // OHOS HAP: ABC record names use &entry/src/main/ets/...& normalized format.
-        // inputFileName: entry/ets/entryability/EntryAbility.abc
-        // Convert to:    &entry/src/main/ets/entryability/EntryAbility&.abc
-        // After ParseAbcPathAndOhmUrl strips .abc: &entry/src/main/ets/entryability/EntryAbility&
-        // TransformToNormalizedOhmUrl guard (StringStartWith "&") passes it through unchanged.
-        CString result = inputFileName;
-        size_t etsPos = result.find("/ets/");
-        if (etsPos != CString::npos) {
-            result = result.substr(0, etsPos) + "/src/main" + result.substr(etsPos);
+        if (vm->IsNormalizedOhmUrlPack() && !vm->IsOhosSdk6Format()) {
+            // OHOS HAP SDK 5.0: ABC record names use &entry/src/main/ets/...& normalized format.
+            // inputFileName: entry/ets/entryability/EntryAbility.abc
+            // Convert to:    &entry/src/main/ets/entryability/EntryAbility&.abc
+            // After ParseAbcPathAndOhmUrl strips .abc: &entry/src/main/ets/entryability/EntryAbility&
+            // TransformToNormalizedOhmUrl guard (StringStartWith "&") passes it through unchanged.
+            CString result = inputFileName;
+            size_t etsPos = result.find("/ets/");
+            if (etsPos != CString::npos) {
+                result = result.substr(0, etsPos) + "/src/main" + result.substr(etsPos);
+            }
+            size_t abcPos = result.rfind(".abc");
+            CString core = (abcPos != CString::npos) ? result.substr(0, abcPos) : result;
+            CString ext = (abcPos != CString::npos) ? ".abc" : "";
+            result = PathHelper::NORMALIZED_OHMURL_TAG + core + PathHelper::NORMALIZED_OHMURL_TAG + ext;
+            LOG_ECMA(ERROR) << "HOA-DEBUG: GetOutEntryPoint OHOS SDK5 mode, input=" << inputFileName << ", output=" << result;
+            return result;
         }
-        size_t abcPos = result.rfind(".abc");
-        CString core = (abcPos != CString::npos) ? result.substr(0, abcPos) : result;
-        CString ext = (abcPos != CString::npos) ? ".abc" : "";
-        result = PathHelper::NORMALIZED_OHMURL_TAG + core + PathHelper::NORMALIZED_OHMURL_TAG + ext;
-        LOG_ECMA(ERROR) << "HOA-DEBUG: GetOutEntryPoint OHOS mode, input=" << inputFileName << ", output=" << result;
+        // OHOS HAP SDK 6.0+: ABC record names use bundleName/entry/ets/... plain format
+        // (no & wrapping, no src/main/ insertion). Same as default mode.
+        CString result = base::ConcatToCString(vm->GetBundleName(), PathHelper::SLASH_TAG, inputFileName);
+        LOG_ECMA(ERROR) << "HOA-DEBUG: GetOutEntryPoint OHOS SDK6 mode, input=" << inputFileName << ", output=" << result;
         return result;
     }
     CString defaultResult = base::ConcatToCString(vm->GetBundleName(), PathHelper::SLASH_TAG, inputFileName);
