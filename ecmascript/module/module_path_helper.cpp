@@ -196,7 +196,7 @@ void ModulePathHelper::ParseAbcPathAndOhmUrl(EcmaVM *vm, const CString &inputFil
     if (StringHelper::StringEndWith(outEntryPoint, EXT_NAME_ABC)) {
         outEntryPoint.erase(outEntryPoint.length() - EXT_NAME_ABC_LEN, EXT_NAME_ABC_LEN);
     }
-    if (vm->IsNormalizedOhmUrlPack()) {
+    if (vm->IsNormalizedOhmUrlPack() && !vm->IsOhosSdk6Format()) {
         outEntryPoint = TransformToNormalizedOhmUrl(vm, inputFileName, outBaseFileName, outEntryPoint);
     }
 }
