@@ -148,6 +148,16 @@ void ModuleResolver::ReplaceModuleThroughFeature(JSThread *thread, CString &requ
     if (vm->IsHmsModule(requestName)) {
         requestName = vm->GetHmsModule(requestName);
     }
+
+    // HOA: redirect HDS HSP record references to NAPI stub.
+    // HAP bytecode compiled by the HMS SDK may embed direct references to
+    // records like "com.huawei.hmos.hdscomponent/HdsComponent/ets/pages/HdsActionBar".
+    // On Android there is no real HDS HSP, so we route these through the
+    // hds.hdsBaseComponent NAPI module which delegates every component to an
+    // ArkUI built-in (Column, Button, etc.).
+    if (requestName.find("com.huawei.hmos.hdscomponent") != CString::npos) {
+        requestName = "@hms:hds.hdsBaseComponent";
+    }
 }
 
 JSHandle<JSTaggedValue> ModuleResolver::ResolveSharedImportedModuleWithMerge(JSThread *thread,
