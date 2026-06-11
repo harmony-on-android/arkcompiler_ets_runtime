@@ -101,9 +101,16 @@ JSHandle<JSTaggedValue> CjsModule::Load(JSThread *thread, JSHandle<EcmaString> &
     CString recordName;
     if (jsPandaFile->IsBundlePack()) {
         ModulePathHelper::ResolveCurrentPath(parent, dirname, jsPandaFile);
-        recordName = ResolveFilenameFromNative(thread, dirname, requestStr);
-        RETURN_HANDLE_IF_ABRUPT_COMPLETION(JSTaggedValue, thread);
-        filename = recordName;
+        // Try npmEntries_ lookup first for ohpm "other" dependencies bundled in modules.abc
+        CString outEntryPoint;
+        if (jsPandaFile->FindOhmUrlInPF(requestStr, outEntryPoint)) {
+            recordName = outEntryPoint;
+            requestEntryPoint = outEntryPoint;
+        } else {
+            recordName = ResolveFilenameFromNative(thread, dirname, requestStr);
+            RETURN_HANDLE_IF_ABRUPT_COMPLETION(JSTaggedValue, thread);
+            filename = recordName;
+        }
     } else {
         CString currentEntryPoint = EcmaInterpreter::GetCurrentEntryPoint(thread).first;
         requestEntryPoint = ModulePathHelper::ConcatFileNameWithMerge(thread, jsPandaFile, filename,
