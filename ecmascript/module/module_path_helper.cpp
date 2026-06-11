@@ -35,6 +35,8 @@ CString ModulePathHelper::ConcatFileNameWithMerge(JSThread *thread, const JSPand
         return requestName.substr(PREFIX_PACKAGE_LEN);
     }
     if (thread->GetEcmaVM()->IsNormalizedOhmUrlPack()) {
+        LOG_ECMA(ERROR) << "HOA-DEBUG ConcatFileNameWithMerge: IsNormalizedOhmUrlPack=TRUE"
+                        << " requestName=" << requestName;
         return ConcatMergeFileNameToNormalized(thread, jsPandaFile, baseFileName, recordName, requestName);
     }
     if (IsImportFile(requestName)) {
@@ -79,6 +81,18 @@ CString ModulePathHelper::ConcatMergeFileNameToNormalized(JSThread *thread, cons
     } else {
         // this branch save for require npm
         TranslateExpressionToNormalized(thread, jsPandaFile, baseFileName, recordName, requestName);
+    }
+    // If normalization produced a valid result, parse it normally.
+    // Otherwise fall back to ParseThirdPartyPackage which handles &-format records
+    // where npmEntries_ uses record_name→field_name mapping instead of package→entry.
+    if (!StringHelper::StringStartWith(requestName, PathHelper::NORMALIZED_OHMURL_TAG)) {
+        LOG_ECMA(ERROR) << "HOA-DEBUG ConcatMergeFileNameToNormalized: normalization FAILED for "
+                        << requestName << ", fallback to ParseThirdPartyPackage";
+        CString entryPoint = ParseThirdPartyPackage(jsPandaFile, recordName, requestName);
+        if (!entryPoint.empty()) {
+            return entryPoint;
+        }
+        THROW_MODULE_NOT_FOUND_ERROR_WITH_RETURN_VALUE(thread, requestName, recordName, entryPoint);
     }
     return ParseNormalizedOhmUrl(thread, baseFileName, recordName, requestName);
 }
@@ -603,6 +617,17 @@ CString ModulePathHelper::ParseThirdPartyPackage(const JSPandaFile *jsPandaFile,
             return entryPoint;
         }
     }
+
+    // Fallback for SDK 5.0/6.0 &-format records: search jsRecordInfo_ for
+    // a record whose name matches &packageName/... pattern.
+    CString searchPrefix = base::ConcatToCString("&", normalizeRequestName, "/");
+    const auto& recordMap = jsPandaFile->GetJSRecordInfo();
+    for (const auto& [recName, _] : recordMap) {
+        CString recStr(recName.data(), recName.size());
+        if (StringHelper::StringStartWith(recStr, searchPrefix)) {
+            return recStr;
+        }
+    }
     return {};
 }
 
@@ -961,6 +986,9 @@ void ModulePathHelper::ConcatOtherNormalizedOhmurl(EcmaVM *vm, const JSPandaFile
         requestPath = ConcatNormalizedOhmurlWithData(data, pkgName, entryPath);
         return;
     }
+    LOG_ECMA(ERROR) << "HOA-DEBUG ConcatOtherNormalizedOhmurl: pkgName=" << pkgName
+                    << " currentModuleName=" << currentModuleName
+                    << " data empty, falling through to FindOhmUrlInPF";
     // When requestName contains '/', it is considered to be a file path.
     CString result;
     size_t filePathPos = requestPath.find(PathHelper::SLASH_TAG);
