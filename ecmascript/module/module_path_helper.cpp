@@ -37,7 +37,19 @@ CString ModulePathHelper::ConcatFileNameWithMerge(JSThread *thread, const JSPand
     if (thread->GetEcmaVM()->IsNormalizedOhmUrlPack()) {
         LOG_ECMA(ERROR) << "HOA-DEBUG ConcatFileNameWithMerge: IsNormalizedOhmUrlPack=TRUE"
                         << " requestName=" << requestName;
-        return ConcatMergeFileNameToNormalized(thread, jsPandaFile, baseFileName, recordName, requestName);
+        CString result = ConcatMergeFileNameToNormalized(thread, jsPandaFile, baseFileName, recordName, requestName);
+        // If normalize produced a result that doesn't match any record in the file
+        // (e.g. SDK 6.0 format vs SDK 5.0 records), fall back to ParseThirdPartyPackage.
+        if (!jsPandaFile->HasRecord(result)) {
+            LOG_ECMA(ERROR) << "HOA-DEBUG ConcatFileNameWithMerge: normalize result=" << result
+                            << " not found in file, fallback to ParseThirdPartyPackage";
+            CString entryPoint = ParseThirdPartyPackage(jsPandaFile, recordName, requestName);
+            if (!entryPoint.empty()) {
+                return entryPoint;
+            }
+            THROW_MODULE_NOT_FOUND_ERROR_WITH_RETURN_VALUE(thread, requestName, recordName, entryPoint);
+        }
+        return result;
     }
     if (IsImportFile(requestName)) {
         // this branch save for require/dynamic import/old version sdk
@@ -81,18 +93,6 @@ CString ModulePathHelper::ConcatMergeFileNameToNormalized(JSThread *thread, cons
     } else {
         // this branch save for require npm
         TranslateExpressionToNormalized(thread, jsPandaFile, baseFileName, recordName, requestName);
-    }
-    // If normalization produced a valid result, parse it normally.
-    // Otherwise fall back to ParseThirdPartyPackage which handles &-format records
-    // where npmEntries_ uses record_name→field_name mapping instead of package→entry.
-    if (!StringHelper::StringStartWith(requestName, PathHelper::NORMALIZED_OHMURL_TAG)) {
-        LOG_ECMA(ERROR) << "HOA-DEBUG ConcatMergeFileNameToNormalized: normalization FAILED for "
-                        << requestName << ", fallback to ParseThirdPartyPackage";
-        CString entryPoint = ParseThirdPartyPackage(jsPandaFile, recordName, requestName);
-        if (!entryPoint.empty()) {
-            return entryPoint;
-        }
-        THROW_MODULE_NOT_FOUND_ERROR_WITH_RETURN_VALUE(thread, requestName, recordName, entryPoint);
     }
     return ParseNormalizedOhmUrl(thread, baseFileName, recordName, requestName);
 }
@@ -765,11 +765,17 @@ CString ModulePathHelper::GetModuleNameWithBaseFile(const CString &baseFileName)
         }
         moduleName = baseFileName.substr(BUNDLE_INSTALL_PATH_LEN, pos - BUNDLE_INSTALL_PATH_LEN);
         // baseFileName /data/storage/el1/bundle/bundleName/moduleName/moduleName/ets/modules.abc
+        // Also handles dot-separated format: /data/.../bundle/bundleName.moduleName/ets/modules.abc
         if (moduleName.find(PathHelper::POINT_STRING_TAG) != CString::npos) {
             // length of /data/storage/el1/bundle/bundleName/
             size_t pathLength = BUNDLE_INSTALL_PATH_LEN + moduleName.size() + 1;
             pos = baseFileName.find(PathHelper::SLASH_TAG, pathLength);
-            moduleName = baseFileName.substr(pathLength, pos - pathLength);
+            CString secondSegment = baseFileName.substr(pathLength, pos - pathLength);
+            // If the segment after the dot-containing name is "ets",
+            // the first segment is the full module name (dot-separated format).
+            if (secondSegment != "ets") {
+                moduleName = secondSegment;
+            }
         }
     }
     return moduleName;
