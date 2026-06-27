@@ -24,15 +24,23 @@ CString GetOutEntryPoint(EcmaVM *vm, const CString &inputFileName)
     // inputFileName: moduleName/ets/xxx/xxx.abc
     if (vm->IsOhosHapMode()) {
         if (vm->IsNormalizedOhmUrlPack() && !vm->IsOhosSdk6Format()) {
-            // OHOS HAP SDK 5.0: ABC record names use &entry/src/main/ets/...& normalized format.
-            // inputFileName: entry/ets/entryability/EntryAbility.abc
-            // Convert to:    &entry/src/main/ets/entryability/EntryAbility&.abc
-            // After ParseAbcPathAndOhmUrl strips .abc: &entry/src/main/ets/entryability/EntryAbility&
-            // TransformToNormalizedOhmUrl guard (StringStartWith "&") passes it through unchanged.
+            // OHOS HAP SDK 5.0: ABC record names use &pkgname/src/main/ets/...&
+            // where pkgname comes from pkgContextInfo.json via GetPkgName.
+            // The first path component of inputFileName is the module directory
+            // name (e.g. "entry") which may differ from pkgname (e.g. "shining").
             CString result = inputFileName;
             size_t etsPos = result.find("/ets/");
             if (etsPos != CString::npos) {
-                result = result.substr(0, etsPos) + "/src/main" + result.substr(etsPos);
+                CString moduleName = vm->GetModuleName();
+                CString pkgname = vm->GetPkgName(moduleName);
+                // If GetPkgName returns moduleName unchanged, the pkgNameList
+                // hasn't been populated — fall back to the old first-component
+                // prefix behaviour.
+                if (pkgname != moduleName) {
+                    result = pkgname + "/src/main" + result.substr(etsPos);
+                } else {
+                    result = result.substr(0, etsPos) + "/src/main" + result.substr(etsPos);
+                }
             }
             size_t abcPos = result.rfind(".abc");
             CString core = (abcPos != CString::npos) ? result.substr(0, abcPos) : result;
